@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>카메라 기반 자동 물내림</title>
+<style>
+body {
+    text-align: center;
+    font-family: sans-serif;
+}
+video {
+    width: 400px;
+    border: 2px solid #333;
+}
+#status {
+    margin-top: 20px;
+    font-size: 24px;
+}
+</style>
+</head>
+<body>
+
+<h2>카메라 기반 자동 물내림</h2>
+
+<video id="video" autoplay playsinline></video>
+<canvas id="canvas" style="display:none;"></canvas>
+
+<div id="status">감지 중...</div>
+
+<script>
+const video = document.getElementById("video");
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+const statusEl = document.getElementById("status");
+
+let previousFrame = null;
+let lastMotionTime = Date.now();
+
+navigator.mediaDevices.getUserMedia({ video: true })
+.then(stream => {
+    video.srcObject = stream;
+})
+.catch(err => {
+    statusEl.textContent = "카메라 접근 실패";
+});
+
+function checkMotion() {
+    if (video.videoWidth === 0) {
+        requestAnimationFrame(checkMotion);
+        return;
+    }
+
+    canvas.width = video.videoWidth / 4;
+    canvas.height = video.videoHeight / 4;
+
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    const current = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+
+    if (previousFrame) {
+        let diff = 0;
+
+        for (let i = 0; i < current.length; i += 4) {
+            diff += Math.abs(current[i] - previousFrame[i]);
+        }
+
+        const averageDiff = diff / (current.length / 4);
+
+        if (averageDiff > 15) {
+            lastMotionTime = Date.now();
+            statusEl.textContent = "사람 감지됨";
+        }
+    }
+
+    previousFrame = new Uint8ClampedArray(current);
+
+    const idleSeconds = (Date.now() - lastMotionTime) / 1000;
+
+    if (idleSeconds > 10) {
+        statusEl.textContent = "🚽 자동 물내림 실행!";
+        lastMotionTime = Date.now() + 9999999;
+    }
+
+    requestAnimationFrame(checkMotion);
+}
+
+checkMotion();
+</script>
+
+</body>
+</html>
